@@ -44,6 +44,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                 case LEAVE:
                     leave(command, ctx);
                     break;
+                case RESIGN:
+                    resign(command, ctx);
+                    break;
                 default:
                     ctx.send(gson.toJson(ServerMessage.error("Error: Command not implemented yet.")));
                     break;
@@ -135,6 +138,46 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
         connections.removeConnection(ctx.session);
         connections.broadcast(gameID, ctx.session, ServerMessage.notification(username + " left the game."));
+    }
+
+    private void resign(UserGameCommand command, WsMessageContext ctx) throws DataAccessException {
+        String authToken = command.getAuthToken();
+        Integer gameID = command.getGameID();
+
+        if (authToken == null || gameID == null || gameID <= 0) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Invalid resign request.")));
+            return;
+        }
+
+        var auth = authDAO.getAuth(authToken);
+
+        if (auth == null || !connections.isConnected(ctx.session, gameID, auth.username())) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Not connected to this game.")));
+            return;
+        }
+
+        var game = gameDAO.getGame(gameID);
+
+        if (game == null || game.game() == null) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Game not found.")));
+            return;
+        }
+
+        String username = auth.username();
+
+        if (!username.equals(game.whiteUsername()) && !username.equals(game.blackUsername())) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Observers cannot resign.")));
+            return;
+        }
+
+        if (game.game().isGameOver()) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Game is already over.")));
+            return;
+        }
+
+        game.game().setGameOver(true);
+        gameDAO.updateGame(game);
+        connections.broadcast(gameID, null, ServerMessage.notification(username + " resigned from the game."));
     }
 
     @Override

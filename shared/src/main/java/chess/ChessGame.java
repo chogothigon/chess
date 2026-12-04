@@ -21,6 +21,7 @@ public class ChessGame {
     private boolean whiteRightRookMoved = false;
     private boolean blackLeftRookMoved = false;
     private boolean blackRightRookMoved = false;
+    private boolean gameOver = false;
 
     public ChessGame() {
         this.currentTeamTurn = TeamColor.WHITE;
@@ -356,6 +357,14 @@ public class ChessGame {
 
         TeamColor enemyColor = (teamColor == TeamColor.WHITE) ? TeamColor.BLACK: TeamColor.WHITE;
         return isSquareAttacked(kingPosition, enemyColor);
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    public void setGameOver(boolean gameOver) {
+        this.gameOver = gameOver;
     }
 
     /**
