@@ -1,6 +1,7 @@
 package websocket.commands;
 
 import java.util.Objects;
+import chess.ChessMove;
 
 /**
  * Represents a command a user can send the server over a websocket
@@ -29,6 +30,8 @@ public class UserGameCommand {
         RESIGN
     }
 
+    private ChessMove move;
+
     public CommandType getCommandType() {
         return commandType;
     }
@@ -39,6 +42,16 @@ public class UserGameCommand {
 
     public Integer getGameID() {
         return gameID;
+    }
+
+    public static UserGameCommand makeMove(String authToken, Integer gameID, ChessMove move) {
+        UserGameCommand command = new UserGameCommand(CommandType.MAKE_MOVE, authToken, gameID);
+        command.move = move;
+        return command;
+    }
+
+    public ChessMove getMove() {
+        return move;
     }
 
     @Override
