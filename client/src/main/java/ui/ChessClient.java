@@ -6,6 +6,9 @@ import java.util.Scanner;
 import chess.ChessGame;
 import client.websocket.ServerMessageObserver;
 import websocket.messages.ServerMessage;
+import chess.ChessMove;
+import chess.ChessPosition;
+import chess.ChessPiece;
 
 public class ChessClient implements ServerMessageObserver {
     private final Scanner scanner = new Scanner(System.in);
@@ -327,6 +330,57 @@ public class ChessClient implements ServerMessageObserver {
         }
     }
 
+    private void makeMove(String[] parts) {
+        if (parts.length != 3 && parts.length != 4) {
+            System.out.println("Usage: move <FROM> <TO> [PROMOTION]");
+            return;
+        }
+
+        try {
+            ChessPosition start = parsePosition(parts[1]);
+            ChessPosition end = parsePosition(parts[2]);
+
+            ChessPiece.PieceType promotion = null;
+
+            if (parts.length == 4) {
+                promotion = ChessPiece.PieceType.valueOf(parts[3].toUpperCase());
+
+                if (promotion != ChessPiece.PieceType.QUEEN && promotion != ChessPiece.PieceType.ROOK && promotion != ChessPiece.PieceType.BISHOP && promotion != ChessPiece.PieceType.KNIGHT) {
+                    System.out.println("Invalid promotion piece.");
+                    return;
+                }
+            }
+
+            ChessMove move = new ChessMove(start, end, promotion);
+            facade.makeMove(authToken, currentGameID, move);
+
+        } catch (IllegalArgumentException e) {
+            System.out.println("Invalid position or promotion piece.");
+        } catch (RuntimeException e) {
+            System.out.println("Could not make move: " + e.getMessage());
+        }
+    }
+
+    private ChessPosition parsePosition(String input) {
+        input = input.toLowerCase();
+
+        if (input.length() != 2) {
+            throw new IllegalArgumentException("Invalid position.");
+        }
+
+        char column = input.charAt(0);
+        char row = input.charAt(1);
+
+        if (column < 'a' || column > 'h' || row < '1' || row > '8') {
+            throw new IllegalArgumentException("Invalid position.");
+        }
+
+        int col = column - 'a' + 1;
+        int rowNumber = row - '0';
+
+        return new ChessPosition(rowNumber, col);
+    }
+
     private boolean validNoArgs(String[] parts) {
         if (parts.length != 1) {
             System.out.println("This command does not take any arguments.");
@@ -339,6 +393,7 @@ public class ChessClient implements ServerMessageObserver {
     private void printGameplayMenu() {
         System.out.println();
         System.out.println("Gameplay Options:");
+        System.out.println("Make move: \"m\", \"move\" <FROM> <TO> [PROMOTION]");
         System.out.println("Redraw board: \"rd\", \"redraw\"");
         System.out.println("Leave game: \"l\", \"leave\"");
         System.out.println("Show options: \"h\", \"help\"");
@@ -346,6 +401,10 @@ public class ChessClient implements ServerMessageObserver {
 
     private void handleGameplay(String command, String[] parts) {
         switch (command) {
+            case "m", "move":
+                makeMove(parts);
+                break;
+
             case "h", "help":
                 if (validNoArgs(parts)) {
                     printGameplayMenu();
