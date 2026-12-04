@@ -1,6 +1,7 @@
 package ui;
 
 import chess.*;
+import java.util.Collection;
 
 public class BoardRenderer {
 
@@ -9,14 +10,19 @@ public class BoardRenderer {
     public void drawStartingBoard(boolean blackPerspective) {
         ChessBoard board = new ChessBoard();
         board.resetBoard();
-        printBoard(board, blackPerspective);
+        printBoard(board, blackPerspective, null, null);
     }
 
     public void drawGameBoard(ChessGame game, boolean blackPerspective) {
-        printBoard(game.getBoard(), blackPerspective);
+        printBoard(game.getBoard(), blackPerspective, null, null);
     }
 
-    private void printBoard(ChessBoard board, boolean blackPerspective) {
+    public void drawHighlightedBoard(ChessGame game, boolean blackPerspective, ChessPosition selected) {
+        Collection<ChessMove> moves = game.validMoves(selected);
+        printBoard(game.getBoard(), blackPerspective, selected, moves);
+    }
+
+    private void printBoard(ChessBoard board, boolean blackPerspective, ChessPosition selected, Collection<ChessMove> moves) {
         System.out.println();
         printColumnLabels(blackPerspective);
 
@@ -28,13 +34,20 @@ public class BoardRenderer {
             for (int j = 0; j < 8; j++) {
                 int col = blackPerspective ? 8 - j : j + 1;
 
-                if ((row + col) % 2 == 0) {
+                ChessPosition position = new ChessPosition(row, col);
+
+                if (position.equals(selected)) {
+                    System.out.print(EscapeSequences.SET_BG_COLOR_YELLOW);
+                } else if (isLegalDestination(position, moves)) {
+                    System.out.print(EscapeSequences.SET_BG_COLOR_GREEN);
+                } else if ((row + col) % 2 == 0) {
                     System.out.print(EscapeSequences.SET_BG_COLOR_DARK_BROWN);
                 } else {
                     System.out.print(EscapeSequences.SET_BG_COLOR_LIGHT_BROWN);
                 }
 
-                ChessPiece piece = board.getPiece(new ChessPosition(row, col));
+                ChessPiece piece = board.getPiece(position);
+;
 
                 if (piece != null) {
                     if (piece.getTeamColor() == ChessGame.TeamColor.WHITE) {
@@ -58,6 +71,20 @@ public class BoardRenderer {
 
         printColumnLabels(blackPerspective);
         System.out.println();
+    }
+
+    private boolean isLegalDestination(ChessPosition position, Collection<ChessMove> moves) {
+        if (moves == null) {
+            return false;
+        }
+
+        for (ChessMove move : moves) {
+            if (move.getEndPosition().equals(position)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private String label(String text) {

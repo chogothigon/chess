@@ -361,6 +361,48 @@ public class ChessClient implements ServerMessageObserver {
         }
     }
 
+    private void resignGame() {
+        System.out.print("Are you sure you want to resign? (yes/no): ");
+        String answer = scanner.nextLine().trim();
+
+        if (!answer.equalsIgnoreCase("yes")) {
+            System.out.println("Resignation cancelled.");
+            return;
+        }
+
+        try {
+            facade.resignGame(authToken, currentGameID);
+        } catch (RuntimeException e) {
+            System.out.println("Could not resign: " + e.getMessage());
+        }
+    }
+
+    private void highlightMoves(String[] parts) {
+        if (parts.length != 2) {
+            System.out.println("Usage: highlight <POSITION>");
+            return;
+        }
+
+        if (currentGame == null) {
+            System.out.println("Waiting for game board.");
+            return;
+        }
+
+        try {
+            ChessPosition position = parsePosition(parts[1]);
+
+            if (currentGame.getBoard().getPiece(position) == null) {
+                System.out.println("No piece at that position.");
+                return;
+            }
+
+            renderer.drawHighlightedBoard(currentGame, blackPerspective, position);
+
+        } catch (IllegalArgumentException e) {
+            System.out.println("Invalid position. Use a square like e2.");
+        }
+    }
+
     private ChessPosition parsePosition(String input) {
         input = input.toLowerCase();
 
@@ -394,6 +436,8 @@ public class ChessClient implements ServerMessageObserver {
         System.out.println();
         System.out.println("Gameplay Options:");
         System.out.println("Make move: \"m\", \"move\" <FROM> <TO> [PROMOTION]");
+        System.out.println("Highlight legal moves: \"hl\", \"highlight\" <POSITION>");
+        System.out.println("Resign from game: \"r\", \"resign\"");
         System.out.println("Redraw board: \"rd\", \"redraw\"");
         System.out.println("Leave game: \"l\", \"leave\"");
         System.out.println("Show options: \"h\", \"help\"");
@@ -403,6 +447,16 @@ public class ChessClient implements ServerMessageObserver {
         switch (command) {
             case "m", "move":
                 makeMove(parts);
+                break;
+
+            case "hl", "highlight":
+                highlightMoves(parts);
+                break;
+
+            case "r", "resign":
+                if (validNoArgs(parts)) {
+                    resignGame();
+                }
                 break;
 
             case "h", "help":
