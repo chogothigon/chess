@@ -16,6 +16,8 @@ public class ChessClient implements ServerMessageObserver {
     private final BoardRenderer renderer = new BoardRenderer();
     private volatile ChessGame currentGame;
     private volatile boolean blackPerspective;
+    private boolean inGame = false;
+    private int currentGameID = -1;
 
     public void run() {
         System.out.println("♕ Welcome to Chess. Sign in to start. ♕");
@@ -37,6 +39,11 @@ public class ChessClient implements ServerMessageObserver {
 
             String[] parts = input.split("\\s+");
             String command = parts[0].toLowerCase();
+
+            if (inGame) {
+                handleGameplay(command, parts);
+                continue;
+            }
 
             if (authToken != null) {
                 handlePostlogin(command, parts);
@@ -252,12 +259,27 @@ public class ChessClient implements ServerMessageObserver {
         try {
             facade.joinGame(authToken, gameID, color);
             System.out.println("Joined " + listedGames[gameNumber - 1].gameName() + " as " + color);
-
-            BoardRenderer renderer = new BoardRenderer();
-            renderer.drawStartingBoard(color.equals("BLACK"));
-
+            startGameplay(gameID, color.equals("BLACK"));
         } catch (RuntimeException e) {
             System.out.println("Could not join game: " + e.getMessage());
+        }
+    }
+
+    private void startGameplay(int gameID, boolean black) {
+        currentGameID = gameID;
+        blackPerspective = black;
+        currentGame = null;
+        inGame = true;
+
+        try {
+            facade.connectGame(authToken, gameID, this);
+            System.out.println("Connected to game.");
+            printGameplayMenu();
+        } catch (RuntimeException e) {
+            inGame = false;
+            currentGameID = -1;
+            currentGame = null;
+            System.out.println("Could not connect to game: " + e.getMessage());
         }
     }
 
@@ -284,8 +306,7 @@ public class ChessClient implements ServerMessageObserver {
         var game = listedGames[gameNumber - 1];
 
         System.out.println("Watching game: " + game.gameName());
-        BoardRenderer renderer = new BoardRenderer();
-        renderer.drawStartingBoard(false);
+        startGameplay(game.gameID(), false);
     }
 
     private void logout(String[] parts) {
@@ -313,6 +334,57 @@ public class ChessClient implements ServerMessageObserver {
         }
 
         return true;
+    }
+
+    private void printGameplayMenu() {
+        System.out.println();
+        System.out.println("Gameplay Options:");
+        System.out.println("Redraw board: \"rd\", \"redraw\"");
+        System.out.println("Leave game: \"l\", \"leave\"");
+        System.out.println("Show options: \"h\", \"help\"");
+    }
+
+    private void handleGameplay(String command, String[] parts) {
+        switch (command) {
+            case "h", "help":
+                if (validNoArgs(parts)) {
+                    printGameplayMenu();
+                }
+                break;
+
+            case "rd", "redraw":
+                if (validNoArgs(parts)) {
+                    if (currentGame != null) {
+                        renderer.drawGameBoard(currentGame, blackPerspective);
+                    } else {
+                        System.out.println("Waiting for game board.");
+                    }
+                }
+                break;
+
+            case "l", "leave":
+                if (validNoArgs(parts)) {
+                    try {
+                        facade.leaveGame(authToken, currentGameID);
+                        facade.closeGameConnection();
+
+                        inGame = false;
+                        currentGameID = -1;
+                        currentGame = null;
+
+                        System.out.println("Left the game.");
+                        printPostloginMenu();
+
+                    } catch (RuntimeException e) {
+                        System.out.println("Could not leave game: " + e.getMessage());
+                    }
+                }
+                break;
+
+            default:
+                System.out.println("Invalid gameplay command.");
+                break;
+        }
     }
 
     @Override
