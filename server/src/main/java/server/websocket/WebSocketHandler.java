@@ -13,6 +13,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     private final Gson gson = new Gson();
     private final AuthDAO authDAO;
     private final GameDAO gameDAO;
+    private final ConnectionManager connections = new ConnectionManager();
 
     public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO) {
         this.authDAO = authDAO;
@@ -75,10 +76,23 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
 
         ctx.send(gson.toJson(ServerMessage.loadGame(game.game())));
+        connections.addConnection(ctx.session, gameID, auth.username());
+        String notification;
+
+        if (auth.username().equals(game.whiteUsername())) {
+            notification = auth.username() + " joined the game as WHITE.";
+        } else if (auth.username().equals(game.blackUsername())) {
+            notification = auth.username() + " joined the game as BLACK.";
+        } else {
+            notification = auth.username() + " joined as an observer.";
+        }
+
+        connections.broadcast(gameID, ctx.session, ServerMessage.notification(notification));
     }
 
     @Override
     public void handleClose(WsCloseContext ctx) {
+        connections.removeConnection(ctx.session);
         System.out.println("WebSocket disconnected");
     }
 }
