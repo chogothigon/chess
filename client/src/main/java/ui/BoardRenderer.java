@@ -7,12 +7,6 @@ public class BoardRenderer {
 
     private static final String EM = "\u2003";
 
-    public void drawStartingBoard(boolean blackPerspective) {
-        ChessBoard board = new ChessBoard();
-        board.resetBoard();
-        printBoard(board, blackPerspective, null, null);
-    }
-
     public void drawGameBoard(ChessGame game, boolean blackPerspective) {
         printBoard(game.getBoard(), blackPerspective, null, null);
     }

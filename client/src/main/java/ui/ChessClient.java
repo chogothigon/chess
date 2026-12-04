@@ -63,25 +63,19 @@ public class ChessClient implements ServerMessageObserver {
             }
 
             switch (command) {
-                case "l", "login":
-                    login(parts);
-                    break;
-                case "r", "register":
-                    register(parts);
-                    break;
-                case "q", "quit":
+                case "l", "login" -> login(parts);
+                case "r", "register" -> register(parts);
+                case "q", "quit" -> {
                     if (validNoArgs(parts)) {
                         running = false;
                     }
-                    break;
-                case "h", "help":
+                }
+                case "h", "help" -> {
                     if (validNoArgs(parts)) {
                         printPreloginMenu();
                     }
-                    break;
-                default:
-                    System.out.println("Invalid command.");
-                    break;
+                }
+                default -> System.out.println("Invalid command.");
             }
         }
 
@@ -111,38 +105,30 @@ public class ChessClient implements ServerMessageObserver {
 
     private void handlePostlogin(String command, String[] parts) {
         switch (command) {
-            case "ls", "list":
+            case "ls", "list" -> {
                 if (validNoArgs(parts)) {
                     listGames();
                 }
-                break;
-            case "c", "create":
-                createGame(parts);
-                break;
-            case "j", "join":
-                joinGame(parts);
-                break;
-            case "w", "watch":
-                watchGame(parts);
-                break;
-            case "l", "logout":
+            }
+            case "c", "create" -> createGame(parts);
+            case "j", "join" -> joinGame(parts);
+            case "w", "watch" -> watchGame(parts);
+            case "l", "logout" -> {
                 if (validNoArgs(parts)) {
-                    logout(parts);
+                    logout();
                 }
-                break;
-            case "h", "help":
+            }
+            case "h", "help" -> {
                 if (validNoArgs(parts)) {
                     printPostloginMenu();
                 }
-                break;
-            case "q", "quit":
+            }
+            case "q", "quit" -> {
                 if (validNoArgs(parts)) {
                     running = false;
                 }
-                break;
-            default:
-                System.out.println("Invalid command.");
-                break;
+            }
+            default -> System.out.println("Invalid command.");
         }
     }
 
@@ -151,10 +137,8 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Usage: login <USERNAME> <PASSWORD>");
             return;
         }
-
         String username = parts[1];
         String password = parts[2];
-
         try {
             var result = facade.login(username, password);
             authToken = result.authToken();
@@ -172,11 +156,9 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Usage: register <USERNAME> <PASSWORD> <EMAIL>");
             return;
         }
-
         String username = parts[1];
         String password = parts[2];
         String email = parts[3];
-
         try {
             var result = facade.register(username, password, email);
             authToken = result.authToken();
@@ -194,9 +176,7 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Usage: create <GAME_NAME> (no spaces)");
             return;
         }
-
         String gameName = parts[1];
-
         try {
             facade.createGame(authToken, gameName);
             System.out.println("Successfully created game: " + gameName);
@@ -246,7 +226,6 @@ public class ChessClient implements ServerMessageObserver {
         }
 
         int gameNumber;
-
         try {
             gameNumber = Integer.parseInt(parts[1]);
         } catch (NumberFormatException e) {
@@ -265,9 +244,7 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Color must be WHITE or BLACK.");
             return;
         }
-
         int gameID = listedGames[gameNumber - 1].gameID();
-
         try {
             facade.joinGame(authToken, gameID, color);
             System.out.println("Joined " + listedGames[gameNumber - 1].gameName() + " as " + color);
@@ -282,7 +259,6 @@ public class ChessClient implements ServerMessageObserver {
         blackPerspective = black;
         currentGame = null;
         inGame = true;
-
         try {
             facade.connectGame(authToken, gameID, this);
             System.out.println("Connected to game.");
@@ -302,7 +278,6 @@ public class ChessClient implements ServerMessageObserver {
         }
 
         int gameNumber;
-
         try {
             gameNumber = Integer.parseInt(parts[1]);
         } catch (NumberFormatException e) {
@@ -314,18 +289,13 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Invalid game number. Use list to see available games.");
             return;
         }
-
         var game = listedGames[gameNumber - 1];
 
         System.out.println("Watching game: " + game.gameName());
         startGameplay(game.gameID(), false);
     }
 
-    private void logout(String[] parts) {
-        if (!validNoArgs(parts)) {
-            return;
-        }
-
+    private void logout() {
         try {
             facade.logout(authToken);
             authToken = null;
@@ -344,7 +314,6 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Usage: move <FROM> <TO> [PROMOTION]");
             return;
         }
-
         try {
             ChessPosition start = parsePosition(parts[1]);
             ChessPosition end = parsePosition(parts[2]);
@@ -354,7 +323,10 @@ public class ChessClient implements ServerMessageObserver {
             if (parts.length == 4) {
                 promotion = ChessPiece.PieceType.valueOf(parts[3].toUpperCase());
 
-                if (promotion != ChessPiece.PieceType.QUEEN && promotion != ChessPiece.PieceType.ROOK && promotion != ChessPiece.PieceType.BISHOP && promotion != ChessPiece.PieceType.KNIGHT) {
+                if (promotion != ChessPiece.PieceType.QUEEN
+                        && promotion != ChessPiece.PieceType.ROOK
+                        && promotion != ChessPiece.PieceType.BISHOP
+                        && promotion != ChessPiece.PieceType.KNIGHT) {
                     System.out.println("Invalid promotion piece.");
                     return;
                 }
@@ -378,7 +350,6 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Resignation cancelled.");
             return;
         }
-
         try {
             facade.resignGame(authToken, currentGameID);
         } catch (RuntimeException e) {
@@ -396,7 +367,6 @@ public class ChessClient implements ServerMessageObserver {
             System.out.println("Waiting for game board.");
             return;
         }
-
         try {
             ChessPosition position = parsePosition(parts[1]);
 
@@ -454,27 +424,19 @@ public class ChessClient implements ServerMessageObserver {
 
     private void handleGameplay(String command, String[] parts) {
         switch (command) {
-            case "m", "move":
-                makeMove(parts);
-                break;
-
-            case "hl", "highlight":
-                highlightMoves(parts);
-                break;
-
-            case "r", "resign":
+            case "m", "move" -> makeMove(parts);
+            case "hl", "highlight" -> highlightMoves(parts);
+            case "r", "resign" -> {
                 if (validNoArgs(parts)) {
                     resignGame();
                 }
-                break;
-
-            case "h", "help":
+            }
+            case "h", "help" -> {
                 if (validNoArgs(parts)) {
                     printGameplayMenu();
                 }
-                break;
-
-            case "rd", "redraw":
+            }
+            case "rd", "redraw" -> {
                 if (validNoArgs(parts)) {
                     if (currentGame != null) {
                         renderer.drawGameBoard(currentGame, blackPerspective);
@@ -482,30 +444,23 @@ public class ChessClient implements ServerMessageObserver {
                         System.out.println("Waiting for game board.");
                     }
                 }
-                break;
-
-            case "l", "leave":
+            }
+            case "l", "leave" -> {
                 if (validNoArgs(parts)) {
                     try {
                         facade.leaveGame(authToken, currentGameID);
                         facade.closeGameConnection();
-
                         inGame = false;
                         currentGameID = -1;
                         currentGame = null;
-
                         System.out.println("Left the game.");
                         printPostloginMenu();
-
                     } catch (RuntimeException e) {
                         System.out.println("Could not leave game: " + e.getMessage());
                     }
                 }
-                break;
-
-            default:
-                System.out.println("Invalid gameplay command.");
-                break;
+            }
+            default -> System.out.println("Invalid gameplay command.");
         }
     }
 
@@ -542,5 +497,4 @@ public class ChessClient implements ServerMessageObserver {
             }
         }
     }
-
 }

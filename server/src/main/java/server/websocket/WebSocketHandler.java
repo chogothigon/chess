@@ -253,7 +253,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
         gameDAO.updateGame(game);
         connections.broadcast(gameID, null, ServerMessage.loadGame(chessGame));
-        String notification = auth.username() + " moved " + formatPosition(move.getStartPosition()) + " to " + formatPosition(move.getEndPosition()) + ".";
+        String notification = auth.username()
+                + " moved " + formatPosition(move.getStartPosition())
+                + " to " + formatPosition(move.getEndPosition()) + ".";
         connections.broadcast(gameID, ctx.session, ServerMessage.notification(notification));
 
         if (gameStatus != null) {
