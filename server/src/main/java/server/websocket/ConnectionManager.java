@@ -46,6 +46,11 @@ public class ConnectionManager {
         }
     }
 
+    public boolean isConnected(Session session, int gameID, String username) {
+        Connection connection = connections.get(session);
+        return connection != null && connection.gameID() == gameID && connection.username().equals(username);
+    }
+
     private record Connection(int gameID, String username) {
     }
 }

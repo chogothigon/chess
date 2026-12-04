@@ -7,6 +7,7 @@ import dataaccess.AuthDAO;
 import dataaccess.GameDAO;
 import dataaccess.DataAccessException;
 import websocket.messages.ServerMessage;
+import model.GameData;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
@@ -39,6 +40,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             switch (command.getCommandType()) {
                 case CONNECT:
                     connect(command, ctx);
+                    break;
+                case LEAVE:
+                    leave(command, ctx);
                     break;
                 default:
                     ctx.send(gson.toJson(ServerMessage.error("Error: Command not implemented yet.")));
@@ -88,6 +92,49 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
 
         connections.broadcast(gameID, ctx.session, ServerMessage.notification(notification));
+    }
+
+    private void leave(UserGameCommand command, WsMessageContext ctx) throws DataAccessException {
+        String authToken = command.getAuthToken();
+        Integer gameID = command.getGameID();
+
+        if (authToken == null || gameID == null || gameID <= 0) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Invalid leave request.")));
+            return;
+        }
+
+        var auth = authDAO.getAuth(authToken);
+
+        if (auth == null || !connections.isConnected(ctx.session, gameID, auth.username())) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Not connected to this game.")));
+            return;
+        }
+
+        var game = gameDAO.getGame(gameID);
+
+        if (game == null) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Game not found.")));
+            return;
+        }
+
+        String username = auth.username();
+        String white = game.whiteUsername();
+        String black = game.blackUsername();
+
+        if (username.equals(white)) {
+            white = null;
+        } else if (username.equals(black)) {
+            black = null;
+        }
+
+        // Only update the database if a player left.
+        if (username.equals(game.whiteUsername()) || username.equals(game.blackUsername())) {
+            var updatedGame = new GameData(game.gameID(), white, black, game.gameName(), game.game());
+            gameDAO.updateGame(updatedGame);
+        }
+
+        connections.removeConnection(ctx.session);
+        connections.broadcast(gameID, ctx.session, ServerMessage.notification(username + " left the game."));
     }
 
     @Override
