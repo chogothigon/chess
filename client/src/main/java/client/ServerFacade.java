@@ -5,17 +5,21 @@ import com.google.gson.JsonObject;
 import model.AuthData;
 import model.GameData;
 import model.UserData;
-
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import chess.ChessMove;
+import client.websocket.ServerMessageObserver;
+import client.websocket.WebSocketCommunicator;
+import websocket.commands.UserGameCommand;
 
 public class ServerFacade {
     private final String serverUrl;
     private final HttpClient client = HttpClient.newHttpClient();
     private final Gson gson = new Gson();
+    private WebSocketCommunicator webSocket;
 
     public ServerFacade(int port) {
         serverUrl = "http://localhost:" + port;
@@ -72,6 +76,46 @@ public class ServerFacade {
         var response = sendRequest(request);
 
         handleResponse(response, null);
+    }
+
+    public void connectGame(String authToken, int gameID, ServerMessageObserver observer) {
+        closeGameConnection();
+        webSocket = new WebSocketCommunicator(serverUrl, observer);
+        var command = new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
+        webSocket.sendCommand(command);
+    }
+
+    public void makeMove(String authToken, int gameID, ChessMove move) {
+        if (webSocket == null) {
+            throw new IllegalStateException("Not connected to a game.");
+        }
+
+        webSocket.sendCommand(UserGameCommand.makeMove(authToken, gameID, move));
+    }
+
+    public void leaveGame(String authToken, int gameID) {
+        if (webSocket == null) {
+            throw new IllegalStateException("Not connected to a game.");
+        }
+
+        var command = new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID);
+        webSocket.sendCommand(command);
+    }
+
+    public void resignGame(String authToken, int gameID) {
+        if (webSocket == null) {
+            throw new IllegalStateException("Not connected to a game.");
+        }
+
+        var command = new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, gameID);
+        webSocket.sendCommand(command);
+    }
+
+    public void closeGameConnection() {
+        if (webSocket != null) {
+            webSocket.close();
+            webSocket = null;
+        }
     }
 
     private HttpRequest buildRequest(String method, String path, Object body, String authToken) {
