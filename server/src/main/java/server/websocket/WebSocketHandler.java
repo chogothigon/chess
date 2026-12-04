@@ -8,6 +8,8 @@ import dataaccess.GameDAO;
 import dataaccess.DataAccessException;
 import websocket.messages.ServerMessage;
 import model.GameData;
+import chess.ChessGame;
+import chess.InvalidMoveException;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
@@ -46,6 +48,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     break;
                 case RESIGN:
                     resign(command, ctx);
+                    break;
+                case MAKE_MOVE:
+                    makeMove(command, ctx);
                     break;
                 default:
                     ctx.send(gson.toJson(ServerMessage.error("Error: Command not implemented yet.")));
@@ -178,6 +183,76 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         game.game().setGameOver(true);
         gameDAO.updateGame(game);
         connections.broadcast(gameID, null, ServerMessage.notification(username + " resigned from the game."));
+    }
+
+    private void makeMove(UserGameCommand command, WsMessageContext ctx) throws DataAccessException {
+        String authToken = command.getAuthToken();
+        Integer gameID = command.getGameID();
+        var move = command.getMove();
+
+        if (authToken == null || gameID == null || gameID <= 0 || move == null || move.getStartPosition() == null || move.getEndPosition() == null) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Invalid move request.")));
+            return;
+        }
+
+        var auth = authDAO.getAuth(authToken);
+
+        if (auth == null || !connections.isConnected(ctx.session, gameID, auth.username())) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Not connected to this game.")));
+            return;
+        }
+
+        var game = gameDAO.getGame(gameID);
+
+        if (game == null || game.game() == null) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Game not found.")));
+            return;
+        }
+
+        ChessGame chessGame = game.game();
+
+        if (chessGame.isGameOver()) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Game is over.")));
+            return;
+        }
+
+        ChessGame.TeamColor turn = chessGame.getTeamTurn();
+        String currentPlayer = turn == ChessGame.TeamColor.WHITE ? game.whiteUsername() : game.blackUsername();
+
+        if (!auth.username().equals(currentPlayer)) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Not your turn.")));
+            return;
+        }
+
+        try {
+            chessGame.makeMove(move);
+        } catch (InvalidMoveException e) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Illegal move.")));
+            return;
+        }
+
+        ChessGame.TeamColor nextTurn = chessGame.getTeamTurn();
+        String nextPlayer = nextTurn == ChessGame.TeamColor.WHITE ? game.whiteUsername() : game.blackUsername();
+        String gameStatus = null;
+
+        if (chessGame.isInCheckmate(nextTurn)) {
+            chessGame.setGameOver(true);
+            gameStatus = nextPlayer + " is in checkmate.";
+        } else if (chessGame.isInStalemate(nextTurn)) {
+            chessGame.setGameOver(true);
+            gameStatus = "Game ended in stalemate.";
+        } else if (chessGame.isInCheck(nextTurn)) {
+            gameStatus = nextPlayer + " is in check.";
+        }
+
+        gameDAO.updateGame(game);
+        connections.broadcast(gameID, null, ServerMessage.loadGame(chessGame));
+        String notification = auth.username() + " moved " + move.getStartPosition() + " to " + move.getEndPosition() + ".";
+        connections.broadcast(gameID, ctx.session, ServerMessage.notification(notification));
+
+        if (gameStatus != null) {
+            connections.broadcast(gameID, null, ServerMessage.notification(gameStatus));
+        }
     }
 
     @Override
