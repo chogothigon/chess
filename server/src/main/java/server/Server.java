@@ -10,8 +10,8 @@ import io.javalin.http.Context;
 import model.*;
 import service.*;
 import dataaccess.sql.*;
-
 import java.util.Map;
+import server.websocket.WebSocketHandler;
 
 public class Server {
     private final Javalin javalin;
@@ -20,6 +20,7 @@ public class Server {
     private final ClearService clearService;
     private final UserService userService;
     private final GameService gameService;
+    private final WebSocketHandler webSocketHandler;
 
     public Server() {
         this(new SQLUserDAO(), new SQLAuthDAO(), new SQLGameDAO());
@@ -36,6 +37,7 @@ public class Server {
         clearService = new ClearService(userDAO, authDAO, gameDAO);
         userService = new UserService(userDAO, authDAO);
         gameService = new GameService(gameDAO, authDAO);
+        webSocketHandler = new WebSocketHandler();
 
         javalin = Javalin.create(config -> config.staticFiles.add("web"))
                 .delete("/db", this::clear)
@@ -46,7 +48,12 @@ public class Server {
                 .post("/game", this::createGame)
                 .put("/game", this::joinGame)
                 .exception(ResponseException.class, this::responseError)
-                .exception(Exception.class, this::serverError);
+                .exception(Exception.class, this::serverError)
+                .ws("/ws", ws -> {
+                    ws.onConnect(webSocketHandler);
+                    ws.onMessage(webSocketHandler);
+                    ws.onClose(webSocketHandler);
+                });
     }
 
     private void clear(Context ctx) throws DataAccessException {
