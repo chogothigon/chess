@@ -1,5 +1,6 @@
 package server.websocket;
 
+import chess.ChessPosition;
 import io.javalin.websocket.*;
 import com.google.gson.Gson;
 import websocket.commands.UserGameCommand;
@@ -62,6 +63,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         } catch (RuntimeException e) {
             ctx.send(gson.toJson(ServerMessage.error("Error: Invalid command.")));
         }
+    }
+
+    private String formatPosition(ChessPosition position) {
+        char column = (char) ('a' + position.getColumn() - 1);
+        return "" + column + position.getRow();
     }
 
     private void connect(UserGameCommand command, WsMessageContext ctx) throws DataAccessException {
@@ -247,7 +253,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
         gameDAO.updateGame(game);
         connections.broadcast(gameID, null, ServerMessage.loadGame(chessGame));
-        String notification = auth.username() + " moved " + move.getStartPosition() + " to " + move.getEndPosition() + ".";
+        String notification = auth.username() + " moved " + formatPosition(move.getStartPosition()) + " to " + formatPosition(move.getEndPosition()) + ".";
         connections.broadcast(gameID, ctx.session, ServerMessage.notification(notification));
 
         if (gameStatus != null) {

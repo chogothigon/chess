@@ -13,6 +13,8 @@ import chess.ChessPiece;
 public class ChessClient implements ServerMessageObserver {
     private final Scanner scanner = new Scanner(System.in);
     private final ServerFacade facade = new ServerFacade(8080);
+    private final Object consoleLock = new Object();
+    private boolean waitingForCommand = false;
     private boolean running = true;
     private String authToken;
     private GameData[] listedGames = new GameData[0];
@@ -27,13 +29,20 @@ public class ChessClient implements ServerMessageObserver {
         printPreloginMenu();
 
         while (running) {
-            System.out.print("Enter command: ");
+            synchronized (consoleLock) {
+                waitingForCommand = true;
+                System.out.print("Enter command: ");
+            }
 
             if (!scanner.hasNextLine()) {
                 break;
             }
 
             String input = scanner.nextLine().trim();
+
+            synchronized (consoleLock) {
+                waitingForCommand = false;
+            }
 
             if (input.isEmpty()) {
                 System.out.println("Invalid command.");
@@ -503,26 +512,35 @@ public class ChessClient implements ServerMessageObserver {
     @Override
     public void notify(ServerMessage message) {
         if (message == null || message.getServerMessageType() == null) {
-            System.out.println("Error: Invalid server message.");
             return;
         }
 
-        switch (message.getServerMessageType()) {
-            case LOAD_GAME:
-                currentGame = message.getGame();
+        synchronized (consoleLock) {
+            if (waitingForCommand) {
+                System.out.print("\r" + EscapeSequences.ERASE_LINE);
+            }
 
-                if (currentGame != null) {
-                    renderer.drawGameBoard(currentGame, blackPerspective);
-                }
-                break;
+            switch (message.getServerMessageType()) {
+                case LOAD_GAME:
+                    currentGame = message.getGame();
+                    if (currentGame != null) {
+                        renderer.drawGameBoard(currentGame, blackPerspective);
+                    }
+                    break;
 
-            case NOTIFICATION:
-                System.out.println(message.getMessage());
-                break;
+                case NOTIFICATION:
+                    System.out.println("[Game] " + message.getMessage());
+                    break;
 
-            case ERROR:
-                System.out.println(message.getErrorMessage());
-                break;
+                case ERROR:
+                    System.out.println(message.getErrorMessage());
+                    break;
+            }
+
+            if (waitingForCommand) {
+                System.out.print("Enter command: ");
+            }
         }
     }
+
 }
