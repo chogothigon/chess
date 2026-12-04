@@ -2,15 +2,20 @@ package ui;
 
 import client.ServerFacade;
 import model.GameData;
-
 import java.util.Scanner;
+import chess.ChessGame;
+import client.websocket.ServerMessageObserver;
+import websocket.messages.ServerMessage;
 
-public class ChessClient {
+public class ChessClient implements ServerMessageObserver {
     private final Scanner scanner = new Scanner(System.in);
     private final ServerFacade facade = new ServerFacade(8080);
     private boolean running = true;
     private String authToken;
     private GameData[] listedGames = new GameData[0];
+    private final BoardRenderer renderer = new BoardRenderer();
+    private volatile ChessGame currentGame;
+    private volatile boolean blackPerspective;
 
     public void run() {
         System.out.println("♕ Welcome to Chess. Sign in to start. ♕");
@@ -249,7 +254,7 @@ public class ChessClient {
             System.out.println("Joined " + listedGames[gameNumber - 1].gameName() + " as " + color);
 
             BoardRenderer renderer = new BoardRenderer();
-            renderer.drawBoard(color.equals("BLACK"));
+            renderer.drawStartingBoard(color.equals("BLACK"));
 
         } catch (RuntimeException e) {
             System.out.println("Could not join game: " + e.getMessage());
@@ -280,7 +285,7 @@ public class ChessClient {
 
         System.out.println("Watching game: " + game.gameName());
         BoardRenderer renderer = new BoardRenderer();
-        renderer.drawBoard(false);
+        renderer.drawStartingBoard(false);
     }
 
     private void logout(String[] parts) {
@@ -308,5 +313,31 @@ public class ChessClient {
         }
 
         return true;
+    }
+
+    @Override
+    public void notify(ServerMessage message) {
+        if (message == null || message.getServerMessageType() == null) {
+            System.out.println("Error: Invalid server message.");
+            return;
+        }
+
+        switch (message.getServerMessageType()) {
+            case LOAD_GAME:
+                currentGame = message.getGame();
+
+                if (currentGame != null) {
+                    renderer.drawGameBoard(currentGame, blackPerspective);
+                }
+                break;
+
+            case NOTIFICATION:
+                System.out.println(message.getMessage());
+                break;
+
+            case ERROR:
+                System.out.println(message.getErrorMessage());
+                break;
+        }
     }
 }
