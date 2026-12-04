@@ -3,10 +3,21 @@ package server.websocket;
 import io.javalin.websocket.*;
 import com.google.gson.Gson;
 import websocket.commands.UserGameCommand;
+import dataaccess.AuthDAO;
+import dataaccess.GameDAO;
+import dataaccess.DataAccessException;
+import websocket.messages.ServerMessage;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
     private final Gson gson = new Gson();
+    private final AuthDAO authDAO;
+    private final GameDAO gameDAO;
+
+    public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO) {
+        this.authDAO = authDAO;
+        this.gameDAO = gameDAO;
+    }
 
     @Override
     public void handleConnect(WsConnectContext ctx) {
@@ -17,32 +28,53 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     @Override
     public void handleMessage(WsMessageContext ctx) {
         try {
-            UserGameCommand command = gson.fromJson(
-                    ctx.message(), UserGameCommand.class);
+            UserGameCommand command = gson.fromJson(ctx.message(), UserGameCommand.class);
 
             if (command == null || command.getCommandType() == null) {
-                System.out.println("Invalid WebSocket command.");
+                ctx.send(gson.toJson(ServerMessage.error("Error: Invalid command.")));
                 return;
             }
 
             switch (command.getCommandType()) {
                 case CONNECT:
-                    System.out.println("CONNECT command received");
+                    connect(command, ctx);
                     break;
-                case MAKE_MOVE:
-                    System.out.println("MAKE_MOVE command received");
-                    break;
-                case LEAVE:
-                    System.out.println("LEAVE command received");
-                    break;
-                case RESIGN:
-                    System.out.println("RESIGN command received");
+                default:
+                    ctx.send(gson.toJson(ServerMessage.error("Error: Command not implemented yet.")));
                     break;
             }
 
+        } catch (DataAccessException e) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Could not access database.")));
         } catch (RuntimeException e) {
-            System.out.println("Invalid WebSocket message: " + e.getMessage());
+            ctx.send(gson.toJson(ServerMessage.error("Error: Invalid command.")));
         }
+    }
+
+    private void connect(UserGameCommand command, WsMessageContext ctx) throws DataAccessException {
+        String authToken = command.getAuthToken();
+        Integer gameID = command.getGameID();
+
+        if (authToken == null || gameID == null || gameID <= 0) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Invalid connection request.")));
+            return;
+        }
+
+        var auth = authDAO.getAuth(authToken);
+
+        if (auth == null) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Invalid auth token.")));
+            return;
+        }
+
+        var game = gameDAO.getGame(gameID);
+
+        if (game == null) {
+            ctx.send(gson.toJson(ServerMessage.error("Error: Game not found.")));
+            return;
+        }
+
+        ctx.send(gson.toJson(ServerMessage.loadGame(game.game())));
     }
 
     @Override
